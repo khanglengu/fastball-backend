@@ -1,26 +1,51 @@
 import { Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthService } from '../auth/auth.service';
+import { User } from '../../generated/prisma/browser';
 
 @Injectable()
 export class UsersService {
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
+  constructor(
+    private prismaService: PrismaService,
+    private authService: AuthService,
+  ) {}
+
+  async create(createUserDto: CreateUserDto): Promise<User> {
+    const hashedPassword = await this.authService.hashPassword(
+      createUserDto.password,
+    );
+    return this.prismaService.user.create({
+      data: {
+        username: createUserDto.username,
+        hashed_password: hashedPassword,
+      },
+    });
   }
 
-  findAll() {
-    return `This action returns all users`;
+  findAll(): Promise<User[]> {
+    return this.prismaService.user.findMany();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: string): Promise<User> {
+    return this.prismaService.user.findUniqueOrThrow({ where: { id } });
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+    const data: Record<string, string> = {};
+    if (updateUserDto.username) {
+      data.username = updateUserDto.username;
+    }
+    if (updateUserDto.password) {
+      data.hashed_password = await this.authService.hashPassword(
+        updateUserDto.password,
+      );
+    }
+    return this.prismaService.user.update({ where: { id }, data });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  async remove(id: string): Promise<User> {
+    return this.prismaService.user.delete({ where: { id } });
   }
 }

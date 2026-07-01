@@ -9,6 +9,8 @@ import { CreateMatchDto } from './dto/create-match.dto';
 import { UpdateMatchDto } from './dto/update-match.dto';
 import { CreateResponseDto } from './dto/create-response.dto';
 
+const userSelect = { id: true, username: true, displayName: true };
+
 @Injectable()
 export class MatchesService {
   constructor(private prismaService: PrismaService) {}
@@ -42,7 +44,7 @@ export class MatchesService {
       where: { id: matchId },
       include: {
         responses: {
-          include: { user: { select: { id: true, username: true } } },
+          include: { user: { select: userSelect } },
         },
       },
     });
@@ -97,7 +99,7 @@ export class MatchesService {
       where: { userId_matchId: { userId, matchId } },
       create: { userId, matchId, status: dto.status },
       update: { status: dto.status },
-      include: { user: { select: { id: true, username: true } } },
+      include: { user: { select: userSelect } },
     });
   }
 
@@ -109,7 +111,7 @@ export class MatchesService {
 
     return this.prismaService.matchResponse.findMany({
       where: { matchId },
-      include: { user: { select: { id: true, username: true } } },
+      include: { user: { select: userSelect } },
     });
   }
 

@@ -22,6 +22,7 @@ enum ResponseStatus {
 model User {
   id              String   @id @default(uuid())
   username        String   @unique
+  displayName     String?
   hashed_password String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

@@ -19,6 +19,7 @@ export class UsersService {
     return this.prismaService.user.create({
       data: {
         username: createUserDto.username,
+        displayName: createUserDto.displayName,
         hashed_password: hashedPassword,
       },
     });
@@ -36,6 +37,9 @@ export class UsersService {
     const data: Record<string, string> = {};
     if (updateUserDto.username) {
       data.username = updateUserDto.username;
+    }
+    if (updateUserDto.displayName) {
+      data.displayName = updateUserDto.displayName;
     }
     if (updateUserDto.password) {
       data.hashed_password = await this.authService.hashPassword(

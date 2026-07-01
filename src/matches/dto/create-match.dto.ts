@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsDateString, MinLength } from 'class-validator';
+import { IsString, IsOptional, IsDateString, IsBoolean, MinLength } from 'class-validator';
 
 export class CreateMatchDto {
   @IsString()
@@ -11,6 +11,14 @@ export class CreateMatchDto {
 
   @IsDateString()
   date: string;
+
+  @IsDateString()
+  @IsOptional()
+  deadline?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 
   @IsString()
   @IsOptional()

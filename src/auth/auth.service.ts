@@ -41,6 +41,7 @@ export class AuthService {
     const user = await this.prismaService.user.create({
       data: {
         username: dto.username,
+        displayName: dto.displayName,
         hashed_password: hashedPassword,
       },
     });
@@ -52,7 +53,11 @@ export class AuthService {
 
     return {
       token,
-      user: { id: user.id, username: user.username },
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+      },
     };
   }
 
@@ -79,7 +84,11 @@ export class AuthService {
 
     return {
       token,
-      user: { id: user.id, username: user.username },
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+      },
     };
   }
 }

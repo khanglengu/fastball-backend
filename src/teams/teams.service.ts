@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -93,18 +94,34 @@ export class TeamsService {
   async addMember(teamId: string, userId: string, dto: AddMemberDto) {
     await this.assertCaptain(teamId, userId);
 
-    const user = await this.prismaService.user.findUnique({
+    const invited = await this.prismaService.user.findUnique({
       where: { username: dto.username },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!invited) throw new NotFoundException('User not found');
 
-    return this.prismaService.teamMember.create({
+    const alreadyMember = await this.prismaService.teamMember.findUnique({
+      where: { userId_teamId: { userId: invited.id, teamId } },
+    });
+    if (alreadyMember) {
+      throw new BadRequestException('User is already a member of this team');
+    }
+
+    const existingInvitation = await this.prismaService.teamInvitation.findFirst({
+      where: { teamId, invitedId: invited.id, status: 'PENDING' },
+    });
+    if (existingInvitation) {
+      throw new BadRequestException('Invitation already sent to this user');
+    }
+
+    return this.prismaService.teamInvitation.create({
       data: {
-        userId: user.id,
         teamId,
-        role: dto.role ?? TeamRole.PLAYER,
+        invitedId: invited.id,
       },
-      include: { user: { select: userSelect } },
+      include: {
+        invited: { select: userSelect },
+        team: { select: { id: true, name: true } },
+      },
     });
   }
 
@@ -124,9 +141,24 @@ export class TeamsService {
 
   async removeMember(teamId: string, userId: string, memberUserId: string) {
     await this.assertCaptain(teamId, userId);
-    return this.prismaService.teamMember.delete({
-      where: { userId_teamId: { userId: memberUserId, teamId } },
-    });
+
+    const matchIds = (
+      await this.prismaService.match.findMany({
+        where: { teamId },
+        select: { id: true },
+      })
+    ).map((m) => m.id);
+
+    const [, member] = await this.prismaService.$transaction([
+      this.prismaService.matchResponse.deleteMany({
+        where: { userId: memberUserId, matchId: { in: matchIds } },
+      }),
+      this.prismaService.teamMember.delete({
+        where: { userId_teamId: { userId: memberUserId, teamId } },
+      }),
+    ]);
+
+    return member;
   }
 
   async getMembers(teamId: string) {

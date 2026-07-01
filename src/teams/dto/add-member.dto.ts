@@ -1,9 +1,10 @@
-import { IsString, IsEnum, IsOptional } from 'class-validator';
+import { IsString, IsEnum, IsOptional, MinLength } from 'class-validator';
 import { TeamRole } from '../../../generated/prisma/client';
 
 export class AddMemberDto {
   @IsString()
-  userId: string;
+  @MinLength(3)
+  username: string;
 
   @IsEnum(TeamRole)
   @IsOptional()

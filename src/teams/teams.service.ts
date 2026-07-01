@@ -10,6 +10,8 @@ import { UpdateTeamDto } from './dto/update-team.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 
+const userSelect = { id: true, username: true, displayName: true };
+
 @Injectable()
 export class TeamsService {
   constructor(private prismaService: PrismaService) {}
@@ -29,7 +31,7 @@ export class TeamsService {
       },
       include: {
         members: {
-          include: { user: { select: { id: true, username: true } } },
+          include: { user: { select: userSelect } },
         },
       },
     });
@@ -42,7 +44,7 @@ export class TeamsService {
       },
       include: {
         members: {
-          include: { user: { select: { id: true, username: true } } },
+          include: { user: { select: userSelect } },
         },
         _count: { select: { members: true, matches: true } },
       },
@@ -54,7 +56,7 @@ export class TeamsService {
       where: { id: teamId },
       include: {
         members: {
-          include: { user: { select: { id: true, username: true } } },
+          include: { user: { select: userSelect } },
         },
         _count: { select: { members: true, matches: true } },
       },
@@ -70,26 +72,39 @@ export class TeamsService {
       data: dto,
       include: {
         members: {
-          include: { user: { select: { id: true, username: true } } },
+          include: { user: { select: userSelect } },
         },
       },
     });
   }
 
   async remove(teamId: string, userId: string) {
-    await this.assertCaptain(teamId, userId);
+    const team = await this.prismaService.team.findUnique({
+      where: { id: teamId },
+      select: { createdById: true },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    if (team.createdById !== userId) {
+      throw new ForbiddenException('Only the team creator can delete the team');
+    }
     return this.prismaService.team.delete({ where: { id: teamId } });
   }
 
   async addMember(teamId: string, userId: string, dto: AddMemberDto) {
     await this.assertCaptain(teamId, userId);
+
+    const user = await this.prismaService.user.findUnique({
+      where: { username: dto.username },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
     return this.prismaService.teamMember.create({
       data: {
-        userId: dto.userId,
+        userId: user.id,
         teamId,
         role: dto.role ?? TeamRole.PLAYER,
       },
-      include: { user: { select: { id: true, username: true } } },
+      include: { user: { select: userSelect } },
     });
   }
 
@@ -103,7 +118,7 @@ export class TeamsService {
     return this.prismaService.teamMember.update({
       where: { userId_teamId: { userId: memberUserId, teamId } },
       data: { role: dto.role },
-      include: { user: { select: { id: true, username: true } } },
+      include: { user: { select: userSelect } },
     });
   }
 
@@ -122,7 +137,7 @@ export class TeamsService {
 
     return this.prismaService.teamMember.findMany({
       where: { teamId },
-      include: { user: { select: { id: true, username: true } } },
+      include: { user: { select: userSelect } },
     });
   }
 

@@ -5,7 +5,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
+  directUrl = env("DIRECT_URL")
 }
 
 enum TeamRole {
@@ -13,10 +14,22 @@ enum TeamRole {
   PLAYER
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 enum ResponseStatus {
   GOING
   NOT_GOING
   MAYBE
+}
+
+enum MatchResult {
+  WIN
+  LOSE
+  DRAW
 }
 
 model User {
@@ -27,7 +40,8 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   teams           TeamMember[]
-  createdTeams    Team[]         @relation("TeamCreator")
+  createdTeams    Team[]              @relation("TeamCreator")
+  invitations     TeamInvitation[]
   responses       MatchResponse[]
 }
 
@@ -38,9 +52,21 @@ model Team {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String
-  createdBy   User         @relation("TeamCreator", fields: [createdById], references: [id])
+  createdBy   User            @relation("TeamCreator", fields: [createdById], references: [id])
   members     TeamMember[]
+  invitations TeamInvitation[]
   matches     Match[]
+}
+
+model TeamInvitation {
+  id        String           @id @default(uuid())
+  teamId    String
+  team      Team             @relation(fields: [teamId], references: [id])
+  invitedId String
+  invited   User             @relation(fields: [invitedId], references: [id])
+  status    InvitationStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 }
 
 model TeamMember {
@@ -55,27 +81,45 @@ model TeamMember {
 }
 
 model Match {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   teamId    String
-  team      Team       @relation(fields: [teamId], references: [id])
+  team      Team            @relation(fields: [teamId], references: [id])
   title     String
   opponent  String?
   date      DateTime
+  deadline  DateTime?
+  isActive  Boolean         @default(true)
   location  String?
   notes     String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
   responses MatchResponse[]
+  summary  MatchSummary?
 }
 
 model MatchResponse {
-  userId    String
-  user      User           @relation(fields: [userId], references: [id])
-  matchId   String
-  match     Match          @relation(fields: [matchId], references: [id])
-  status    ResponseStatus
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  userId     String
+  user       User           @relation(fields: [userId], references: [id])
+  matchId    String
+  match      Match          @relation(fields: [matchId], references: [id])
+  status     ResponseStatus
+  attended   Boolean        @default(false)
+  guests     Int            @default(0)
+  guestNames Json?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 
   @@id([userId, matchId])
+}
+
+model MatchSummary {
+  id            String      @id @default(uuid())
+  matchId       String      @unique
+  match         Match       @relation(fields: [matchId], references: [id])
+  result        MatchResult
+  totalCost     Float?
+  costPerPerson Float?
+  goingCount    Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
